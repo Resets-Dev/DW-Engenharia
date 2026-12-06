@@ -1,9 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { Building2, ChevronLeft, ChevronRight, HardHat, MapPin, Menu, MessageCircle, Plus, Ruler, X } from 'lucide-react'
 import { company, faqs, nav, photos, services, stages } from './content'
 import BuildStory from './BuildStory'
 import Hero from './Hero'
+import { legalPaths } from './legalPaths'
+
+const analyticsEnabled = import.meta.env.VITE_ANALYTICS_ENABLED === 'true'
+  && /^G-[A-Z0-9]{6,20}$/.test(import.meta.env.VITE_GA_MEASUREMENT_ID ?? '')
+const Analytics = analyticsEnabled ? lazy(() => import('./Analytics')) : null
+const quoteFields = [
+  ['nome','Nome',100,'Informe seu nome.'],
+  ['servico','Serviço',100,'Selecione um tipo de serviço.'],
+  ['etapa','Etapa',100,'Selecione a etapa da obra.'],
+  ['area','Área ou medida',80,'Informe a área ou escreva “a definir”.'],
+  ['local','Bairro ou cidade',100,'Informe o bairro ou a cidade.'],
+  ['descricao','Descrição',700,'Descreva o que você precisa.'],
+] as const
+type QuoteKey = typeof quoteFields[number][0]
+const stageOptions = ['Planejamento', ...stages.map(stage => stage.title), 'Reforma em andamento', 'Outra']
+
 
 function Header() {
   const [menu, setMenu] = useState(false)
@@ -39,7 +55,7 @@ function Header() {
       <a href="#inicio" className="brand"><img src={company.logo} alt="" width="48" height="48" /><span>DW<span className="brand-sub">ENGENHARIA</span></span></a>
       <button ref={toggle} className="menu-toggle" type="button" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav id="main-nav" className={menu ? 'open' : ''} aria-label="Principal">{nav.map(([label, id]) => <a key={id} href={'#' + id} onClick={() => setMenu(false)}>{label}</a>)}</nav>
-      <a href="#contato" className="button header-cta" onClick={() => setMenu(false)}><MessageCircle size={16}/> Solicitar orçamento</a>
+      <a data-commercial href="#contato" className="button header-cta" onClick={() => setMenu(false)}><MessageCircle size={16}/> Solicitar orçamento</a>
     </div>
   </header></>
 }
@@ -85,27 +101,69 @@ function Gallery() {
 
 function Quote({service, setService}: {service: string; setService: (service: string) => void}) {
   const [prepared, setPrepared] = useState<{url: string; service: string} | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<QuoteKey, string>>>({})
+  const [interactive, setInteractive] = useState(false)
+  const lastOpening = useRef(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => setInteractive(true), [])
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
-    const values = new FormData(form)
-    const fields = [['Nome','nome'],['Serviço','servico'],['Etapa','etapa'],['Área ou medida','area'],['Bairro ou cidade','local'],['Descrição','descricao']]
-    const lines = fields.map(([label, key]) => label + ': ' + String(values.get(key) ?? '').trim())
+    const data = new FormData(form)
+    const nextErrors: Partial<Record<QuoteKey, string>> = {}
+    const lines = quoteFields.map(([key,label,limit,required]) => {
+      const value = String(data.get(key) ?? '').trim().replace(/[^\S\n]+/g, ' ')
+      if (!value) nextErrors[key] = required
+      else if (value.length > limit) nextErrors[key] = 'Use até ' + limit + ' caracteres.'
+      else if (key === 'servico' && !services.some(option => option.title === value)) nextErrors[key] = required
+      else if (key === 'etapa' && !stageOptions.includes(value)) nextErrors[key] = required
+      return label + ': ' + value
+    })
+    setErrors(nextErrors)
+    const first = quoteFields.find(([key]) => nextErrors[key])
+    if (first) {
+      setPrepared(null)
+      const input = form.elements.namedItem(first[0])
+      if (input instanceof HTMLElement) requestAnimationFrame(() => {
+        if (formRef.current === form) input.focus()
+      })
+      return
+    }
+    const now = Date.now()
+    if (now - lastOpening.current < 1500) return
+    lastOpening.current = now
     const link = company.whatsapp + '?text=' + encodeURIComponent(['Olá! Gostaria de solicitar um orçamento.', '', ...lines].join('\n'))
     setPrepared({url: link, service})
+    document.dispatchEvent(new Event('dw:quote'))
     window.open(link, '_blank', 'noopener,noreferrer')
   }
+  const field = (key: QuoteKey) => ({
+    name:key,
+    disabled:!interactive,
+    'aria-labelledby':'label-' + key,
+    'aria-invalid':errors[key] ? true : undefined,
+    'aria-describedby':errors[key] ? 'erro-' + key : undefined,
+  })
+  const error = (key: QuoteKey) => errors[key] && <span className="field-error" id={'erro-' + key}>{errors[key]}</span>
   return <section id="contato" className="section quote"><div className="shell quote-grid">
     <div><p className="eyebrow">Orçamento</p><h2>Vamos falar<br/>sobre sua obra?</h2><p>Conte o que você precisa e em que etapa está a obra.</p>
     <a className="contact-link" href={company.whatsapp}><MessageCircle size={19}/>{company.phone}</a><p className="location"><MapPin size={18}/>{company.area}</p></div>
-    <form onSubmit={submit} onChange={() => setPrepared(null)} aria-describedby="quote-note">
-      <label>Nome<input name="nome" autoComplete="name" required pattern=".*\S.*" maxLength={100} placeholder="Seu nome"/></label>
-      <label>Tipo de serviço<select name="servico" value={service} onChange={e => setService(e.currentTarget.value)} required><option value="" disabled>Selecione</option>{services.map(s => <option key={s.title}>{s.title}</option>)}</select></label>
-      <label>Etapa da obra<select name="etapa" defaultValue="" required><option value="" disabled>Selecione</option>{['Planejamento', ...stages.map(s => s.title), 'Reforma em andamento', 'Outra'].map(s => <option key={s}>{s}</option>)}</select></label>
-      <label>Área ou medida aproximada<input name="area" required pattern=".*\S.*" maxLength={80} placeholder="Ex. 80 m² ou a definir"/></label>
-      <label className="full">Bairro ou cidade<input name="local" autoComplete="address-level2" required pattern=".*\S.*" maxLength={100} placeholder="Onde fica a obra?"/></label>
-      <label className="full">Descrição da necessidade<textarea name="descricao" required rows={4} maxLength={700} placeholder="Conte um pouco sobre o que você precisa" onInput={e => e.currentTarget.setCustomValidity(e.currentTarget.value.trim() ? '' : 'Descreva o que você precisa.')}/></label>
-      <div className="full"><p id="quote-note">Ao continuar, uma conversa será aberta no WhatsApp com os dados preenchidos.</p><button type="submit" className="button primary"><MessageCircle size={18}/> Continuar no WhatsApp</button>
+    <form ref={formRef} noValidate onSubmit={submit} onChange={event => {
+      const input = event.target
+      if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return
+      if (errors[input.name as QuoteKey]) setErrors(previous => ({...previous,[input.name]:undefined}))
+      setPrepared(null)
+    }} aria-describedby="quote-note">
+      <label><span id="label-nome">Nome</span><input {...field('nome')} autoComplete="name" required maxLength={100} placeholder="Seu nome"/>{error('nome')}</label>
+      <label><span id="label-servico">Tipo de serviço</span><select {...field('servico')} value={service} onChange={event => setService(event.currentTarget.value)} required><option value="" disabled>Selecione</option>{services.map(s => <option key={s.title}>{s.title}</option>)}</select>{error('servico')}</label>
+      <label><span id="label-etapa">Etapa da obra</span><select {...field('etapa')} defaultValue="" required><option value="" disabled>Selecione</option>{stageOptions.map(option => <option key={option}>{option}</option>)}</select>{error('etapa')}</label>
+      <label><span id="label-area">Área ou medida aproximada</span><input {...field('area')} required maxLength={80} placeholder="Ex. 80 m² ou a definir"/>{error('area')}</label>
+      <label className="full"><span id="label-local">Bairro ou cidade</span><input {...field('local')} autoComplete="address-level2" required maxLength={100} placeholder="Onde fica a obra?"/>{error('local')}</label>
+      <label className="full"><span id="label-descricao">Descrição da necessidade</span><textarea {...field('descricao')} required rows={4} maxLength={700} placeholder="Conte um pouco sobre o que você precisa"/>{error('descricao')}</label>
+      <div className="full"><p id="quote-note">Ao continuar, uma conversa será aberta no WhatsApp com os dados preenchidos.</p>
+      <p className="form-privacy"><a href={legalPaths.privacidade}>Como os dados do orçamento são usados</a></p>
+      {Object.values(errors).some(Boolean) && <p className="field-error" role="alert">Revise os campos indicados.</p>}
+      <button disabled={!interactive} type="submit" className="button primary"><MessageCircle size={18}/> Continuar no WhatsApp</button>
       {prepared?.service === service && <p role="status"><a href={prepared.url} target="_blank" rel="noreferrer">Abrir mensagem preparada no WhatsApp</a></p>}</div>
     </form>
   </div></section>
@@ -113,6 +171,8 @@ function Quote({service, setService}: {service: string; setService: (service: st
 
 export default function App() {
   const icons = [Building2, HardHat, Ruler]
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { if (analyticsEnabled) setMounted(true) }, [])
   const [service, setService] = useState('')
   return <>
     <a className="skip" href="#main">Pular para o conteúdo</a><Header/>
@@ -126,7 +186,7 @@ export default function App() {
       </div></section>
       <section id="servicos" className="section services"><div className="shell">
         <p className="eyebrow">Serviços</p><div className="section-head"><h2>O que executamos.</h2></div>
-        <div className="service-grid">{services.map((s, i) => { const Icon = icons[i]; return <article key={s.title}><span className="service-index" aria-hidden="true">0{i + 1}<Icon size={32} strokeWidth={1.15}/></span><h3>{s.title}</h3><p>{s.text}</p><a href="#contato" onClick={() => setService(s.title)}>Orçar este serviço</a></article> })}</div>
+        <div className="service-grid">{services.map((s, i) => { const Icon = icons[i]; return <article key={s.title}><span className="service-index" aria-hidden="true">0{i + 1}<Icon size={32} strokeWidth={1.15}/></span><h3>{s.title}</h3><p>{s.text}</p><a data-commercial href="#contato" onClick={() => setService(s.title)}>Orçar este serviço</a></article> })}</div>
       </div></section>
       <Gallery/>
       <section className="section paper faq"><div className="shell faq-grid"><div><p className="eyebrow">Perguntas frequentes</p><h2>Dúvidas sobre<br/>a execução?</h2></div><div>{faqs.map(([q,a]) => <details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</div></div></section>
@@ -134,7 +194,7 @@ export default function App() {
     </main>
     <footer><div className="shell footer-grid"><div><a className="brand" href="#inicio"><img src={company.logo} alt="" width="48" height="48"/><span>DW<span className="brand-sub">ENGENHARIA</span></span></a><p>Engenharia civil, construção e reformas.</p></div>
     <nav aria-label="Rodapé">{nav.map(([label,id]) => <a key={id} href={'#'+id}>{label}</a>)}</nav>
-    <div>{services.map(s => <a key={s.title} href="#servicos">{s.title}</a>)}</div><div><p>{company.area}</p><a href={company.whatsapp}>{company.phone}</a></div>
+    <div>{services.map(s => <a key={s.title} href="#servicos">{s.title}</a>)}</div><div><p>{company.area}</p><a href={company.whatsapp}>{company.phone}</a><nav className="legal-links" aria-label="Informações legais"><a href={legalPaths.privacidade}>Política de Privacidade</a><a href={legalPaths.termos}>Termos de Uso</a></nav>{mounted && Analytics && <Suspense fallback={null}><Analytics/></Suspense>}</div>
     </div></footer>
   </>
 }

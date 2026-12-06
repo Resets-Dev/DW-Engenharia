@@ -28,7 +28,7 @@ export default function Hero() {
         <p className="eyebrow hero-kicker">Engenharia civil em Manaus</p>
         <h1><span><b>Da fundação ao</b></span>{' '}<span><em>acabamento.</em></span></h1>
         <p className="hero-desc">{company.description}</p>
-        <div className="actions"><a className="button primary" href="#obras">Conheça nossas obras</a><a className="button outline" href="#contato"><MessageCircle size={17}/> Solicite um orçamento</a></div>
+        <div className="actions"><a data-commercial className="button primary" href="#obras">Conheça nossas obras</a><a data-commercial className="button outline" href="#contato"><MessageCircle size={17}/> Solicite um orçamento</a></div>
       </div>
       <div className="hero-bottom"><a href="#etapas"><ArrowDown size={16}/> Explore as etapas</a><span>Ilustração arquitetônica conceitual</span></div>
     </div>

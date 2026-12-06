@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
+﻿import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMotionValueEvent, useScroll } from 'motion/react'
 import { Layers3 } from 'lucide-react'
@@ -25,7 +25,7 @@ export default function BuildStory() {
   const [rendered, setRendered] = useState(false)
   const [ready, setReady] = useState(false)
   const [visible, setVisible] = useState(false)
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [reduced, setReduced] = useState(false)
   const stageIndex = useRef(0)
   const attempted = useRef(false)
   useEffect(() => {
@@ -34,6 +34,7 @@ export default function BuildStory() {
       if (preference.matches) setRendered(false)
       setReduced(preference.matches)
     }
+    sync()
     preference.addEventListener('change', sync)
     return () => {
       preference.removeEventListener('change', sync)
@@ -49,7 +50,7 @@ export default function BuildStory() {
     }
   })
   useEffect(() => {
-    if (reduced || !viewport.current) return
+    if (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches || !viewport.current) return
     const element = viewport.current
     let inView = false
     const sync = () => setVisible(inView && !document.hidden)

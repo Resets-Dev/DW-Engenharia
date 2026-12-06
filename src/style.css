@@ -368,3 +368,28 @@ body:has(dialog[open]){overflow:hidden}
   .viewport{height:clamp(200px,60svh,330px)}
 }
 body{line-height:1.5} button{font:inherit;color:inherit} .brand{flex-shrink:0} .menu-toggle{min-width:44px;min-height:44px}
+.document-header{border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.document-header nav,.document-footer{display:flex;gap:clamp(10px,3vw,26px);flex-wrap:wrap}
+.document-header nav a,.document-footer a{display:inline-flex;align-items:center;min-height:44px}
+.document-page{max-width:800px}
+.document-page h1,.missing-page h1{font-size:clamp(2.4rem,7vw,5.4rem);line-height:1;letter-spacing:-.06em}
+.document-page section{margin-block:30px;max-width:66ch}
+.document-page h2{font-size:clamp(1.35rem,3vw,2rem);letter-spacing:-.03em;margin-bottom:10px;line-height:1.15}
+.document-page p,.missing-page p:not(.eyebrow){color:#d4d2cc;line-height:1.7}
+.document-page .document-notice{color:var(--sand);margin-top:20px}
+.missing-page{min-height:65svh;display:grid;align-items:center;background:linear-gradient(90deg,#101113 8%,#101113dc 43%,#10111380),url('/media/arquitetura-1280.webp') center / cover}
+.missing-page p:not(.eyebrow){max-width:43ch;margin-block:20px}
+.field-error{color:#ffb7a4;font-size:.84rem}
+[aria-invalid="true"]{border-color:#ffb7a4}
+.form-privacy{margin-block:10px;color:#d4d2cc;font-size:.82rem}
+.form-privacy a,.legal-links a,.cookie-link{text-decoration:underline;text-underline-offset:.2em}
+.legal-links{margin-top:12px}
+.cookie-link{padding:0;border:0;background:none;cursor:pointer;min-height:44px;color:inherit;text-align:left}
+.consent-panel{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:630px;padding:16px;background:#202224;border:1px solid #817866;color:var(--paper);box-shadow:0 8px 34px #0007}
+.consent-panel a{text-decoration:underline}
+.consent-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.consent-dialog{padding:clamp(16px,4vw,28px);width:min(480px,90vw)}
+.consent-dialog h2{font-size:clamp(1.6rem,5vw,2.5rem);margin-bottom:12px}
+.consent-dialog label{display:flex;align-items:center;gap:10px;min-height:44px}
+.consent-dialog input{width:20px;height:20px;min-height:0}
+input::placeholder,textarea::placeholder{color:#a6abb2;opacity:1}

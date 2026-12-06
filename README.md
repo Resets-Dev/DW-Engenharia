@@ -34,7 +34,7 @@ Os testes cobrem as larguras de 320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1
 
 Para substituir as fotos, mantenha os nomes `obra-1.jpg` a `obra-5.jpg` e gere as variantes WebP correspondentes ou atualize os caminhos, dimensões e textos alternativos em `src/content.ts`. O logotipo e as cinco fotos da [prévia institucional](https://dw-engenharia.siteaudit.com.br/preview) são servidos a partir de cópias locais. Confirme com o cliente a versão definitiva do logotipo e as imagens para publicação. Substitua também o ícone do site se o caminho do logotipo mudar.
 
-Confirme com o cliente o nome institucional, a área de atendimento, os serviços e o telefone antes da publicação. Atualize os metadados e os dados estruturados em `index.html` se essas informações mudarem. Depois de definido o domínio, use URL absoluta para a imagem Open Graph e adicione as URLs canônica e Open Graph da página.
+Confirme com o cliente o nome institucional, a área de atendimento, os serviços e o telefone antes da publicação. Atualize os metadados e os dados estruturados em `index.html` se essas informações mudarem. Quando houver domínio próprio, altere SITE_URL no ambiente do build para atualizar canonical, Open Graph e sitemap.
 
 O formulário abre o WhatsApp com a mensagem preparada. A pessoa pode revisar o texto antes de enviá-lo na conversa.
 
@@ -43,3 +43,11 @@ O formulário abre o WhatsApp com a mensagem preparada. A pessoa pode revisar o 
 `public/media/arquitetura.jpg` foi criada com a ferramenta integrada ImageGen. O prompt foi:
 
 > Wide 1536x1024 premium architectural visualization for a civil engineering website background. A large physically realistic isometric architectural scale model of an unfinished two-story contemporary Brazilian concrete house being constructed, precise layered slabs, exposed steel reinforcing rods, sandy concrete, dark window frames, many carefully detailed realistic architectural features. Three quarter view looking slightly down, building occupying right 65% of image, fully visible with space around it, left 35% nearly empty near-black graphite for overlay text, dark charcoal studio environment and dark matte concrete floor. Dramatic warm white key light from top right with deep elegant shadows, warm champagne highlights, gray steel, monochrome premium art direction. Delicate CAD dimension lines and grid along the foreground floor with NO letters or numbers. No people, no logos, no text, no marks. Photoreal, highly refined studio rendering.
+
+## Entrega de produção
+
+`npm run build` gera HTML pré-renderizado para a página inicial, as minutas em `/privacidade.html` e `/termos.html`, o template `/404.html` e os arquivos de indexação. Use o preview de produção para conferir essas páginas. A demonstração usa `noindex` por padrão. O arquivo `.env.example` reúne as configurações públicas de origem, indexação e analytics.
+
+- [Relatório da auditoria](docs/AUDITORIA_PRODUCAO.md)
+- [Configuração de deploy no Render](docs/DEPLOY_RENDER.md)
+- [Checklist de entrega](docs/CHECKLIST_ENTREGA.md)
