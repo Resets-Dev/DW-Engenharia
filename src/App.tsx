@@ -4,6 +4,7 @@ import { Building2, ChevronLeft, ChevronRight, HardHat, MapPin, Menu, MessageCir
 import { company, faqs, nav, photos, services, stages } from './content'
 import BuildStory from './BuildStory'
 import Hero from './Hero'
+import BrandLink from './BrandLink'
 import { legalPaths } from './legalPaths'
 
 const analyticsEnabled = import.meta.env.VITE_ANALYTICS_ENABLED === 'true'
@@ -52,7 +53,7 @@ function Header() {
     if (e.key === 'Escape' && menu) { setMenu(false); toggle.current?.focus() }
   }}>
     <div className="shell header-inner">
-      <a href="#inicio" className="brand"><img src={company.logo} alt="" width="48" height="48" /><span>DW<span className="brand-sub">ENGENHARIA</span></span></a>
+      <BrandLink href="#inicio"/>
       <button ref={toggle} className="menu-toggle" type="button" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav id="main-nav" className={menu ? 'open' : ''} aria-label="Principal">{nav.map(([label, id]) => <a key={id} href={'#' + id} onClick={() => setMenu(false)}>{label}</a>)}</nav>
       <a data-commercial href="#contato" className="button header-cta" onClick={() => setMenu(false)}><MessageCircle size={16}/> Solicitar orçamento</a>
@@ -181,7 +182,7 @@ export default function App() {
       <BuildStory/>
       <section id="sobre" className="section paper"><div className="shell about">
         <figure className="about-photo"><div className="photo-mask"><img src={photos[4].src} srcSet={photos[4].srcSet} sizes="(max-width: 680px) calc(100vw - 54px), 45vw" width={photos[4].width} height={photos[4].height} alt={photos[4].alt} loading="lazy" decoding="async"/></div><figcaption>Registro de canteiro · DW Engenharia</figcaption></figure>
-        <div className="about-copy"><p className="eyebrow">Sobre a DW Engenharia</p><h2>Engenharia presente <em>em cada etapa.</em></h2><p>A DW Engenharia executa obras e reformas em Manaus e região metropolitana. Um engenheiro civil acompanha o trabalho da fundação ao acabamento, com responsabilidade técnica durante a execução.</p>
+        <div className="about-copy"><p className="eyebrow"><img className="about-mark" src={company.monogram} alt="" width="42" height="42" loading="lazy" decoding="async"/>Sobre a DW Engenharia</p><h2>Engenharia presente <em>em cada etapa.</em></h2><p>A DW Engenharia executa obras e reformas em Manaus e região metropolitana. Um engenheiro civil acompanha o trabalho da fundação ao acabamento, com responsabilidade técnica durante a execução.</p>
         <ul className="differences"><li><HardHat/> Acompanhamento do início ao fim</li><li><Building2/> Construções completas e reformas</li><li><MapPin/> {company.area}</li></ul></div>
       </div></section>
       <section id="servicos" className="section services"><div className="shell">
@@ -192,7 +193,7 @@ export default function App() {
       <section className="section paper faq"><div className="shell faq-grid"><div><p className="eyebrow">Perguntas frequentes</p><h2>Dúvidas sobre<br/>a execução?</h2></div><div>{faqs.map(([q,a]) => <details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</div></div></section>
       <Quote service={service} setService={setService}/>
     </main>
-    <footer><div className="shell footer-grid"><div><a className="brand" href="#inicio"><img src={company.logo} alt="" width="48" height="48"/><span>DW<span className="brand-sub">ENGENHARIA</span></span></a><p>Engenharia civil, construção e reformas.</p></div>
+    <footer><div className="shell footer-grid"><div className="footer-brand"><BrandLink href="#inicio"/><p>Engenharia civil, construção e reformas.</p></div>
     <nav aria-label="Rodapé">{nav.map(([label,id]) => <a key={id} href={'#'+id}>{label}</a>)}</nav>
     <div>{services.map(s => <a key={s.title} href="#servicos">{s.title}</a>)}</div><div><p>{company.area}</p><a href={company.whatsapp}>{company.phone}</a><nav className="legal-links" aria-label="Informações legais"><a href={legalPaths.privacidade}>Política de Privacidade</a><a href={legalPaths.termos}>Termos de Uso</a></nav>{mounted && Analytics && <Suspense fallback={null}><Analytics/></Suspense>}</div>
     </div></footer>

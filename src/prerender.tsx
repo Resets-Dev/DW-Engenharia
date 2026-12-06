@@ -1,5 +1,6 @@
 ﻿import { renderToString } from 'react-dom/server'
 import App from './App'
+import BrandLink from './BrandLink'
 import { company } from './content'
 import { legalPaths } from './legalPaths'
 export { legalPaths }
@@ -37,7 +38,7 @@ export function renderPage(page: keyof typeof articles | '404') {
   return renderToString(<>
     <a className="skip" href="#main">Pular para o conteúdo</a>
     <header className="document-header"><div className="shell header-inner">
-      <a className="brand" href="/"><img src={company.logo} width="48" height="48" alt=""/><span>DW<span className="brand-sub">ENGENHARIA</span></span></a>
+      <BrandLink href="/"/>
       <nav aria-label="Principal"><a href="/#servicos">Serviços</a><a href="/#contato">Orçamento</a></nav>
     </div></header>
     <main id="main" className={article ? 'section document-page shell' : 'section missing-page'} tabIndex={-1}>

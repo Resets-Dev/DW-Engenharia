@@ -1,6 +1,8 @@
 export const company = {
   name: 'DW Engenharia', area: 'Manaus e região metropolitana', phone: '(92) 99417-9490',
-  whatsapp: 'https://wa.me/5592994179490', logo: '/media/logo.webp',
+  whatsapp: 'https://wa.me/5592994179490',
+  logo: '/media/dw-assinatura.webp',
+  monogram: '/media/dw-monograma.webp',
   description: 'Engenharia civil, construção e reformas com responsabilidade técnica em cada etapa.',
 }
 export const nav = [['Início','inicio'],['Sobre','sobre'],['Serviços','servicos'],['Obras','obras'],['Contato','contato']]
