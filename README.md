@@ -51,3 +51,9 @@ O formulário abre o WhatsApp com a mensagem preparada. A pessoa pode revisar o 
 - [Relatório da auditoria](docs/AUDITORIA_PRODUCAO.md)
 - [Configuração de deploy no Render](docs/DEPLOY_RENDER.md)
 - [Checklist de entrega](docs/CHECKLIST_ENTREGA.md)
+
+## Exportar o código-fonte
+
+Execute `npm run export:source` para gerar `exports/dw-engenharia-source.zip`. O ZIP inclui o código atual do workspace, os assets publicados, os testes, a documentação e as configurações do projeto. O exportador usa uma lista de caminhos e extensões permitidos, ignora links simbólicos e exclui dependências instaladas, builds, histórico Git, referências de design, caches e relatórios. Arquivos de ambiente privados ficam fora do ZIP. O processo interrompe a exportação se identificar um padrão conhecido de credencial em um texto selecionado.
+
+O build remove os artefatos intermediários de pré-renderização ao terminar. Para guardar resultados de uma auditoria, registre as métricas e conclusões em `docs/`.

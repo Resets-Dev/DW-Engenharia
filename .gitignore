@@ -15,3 +15,6 @@ playwright-report/
 .aws/
 .vercel/
 .envrc
+/exports/
+/.prerender-*/
+*.log

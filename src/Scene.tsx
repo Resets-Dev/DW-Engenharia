@@ -1,11 +1,17 @@
-import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
+﻿import { createPortal, createRoot, extend, useFrame, useThree } from '@react-three/fiber'
 import { Grid } from '@react-three/drei/core/Grid.js'
 import { Lightformer } from '@react-three/drei/core/Lightformer.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import { Component, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { MotionValue } from 'motion/react'
 
-import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, Color, CubeCamera, DynamicDrawUsage, HalfFloatType, InstancedMesh, MathUtils, Matrix4, Quaternion, Scene as ThreeScene, SRGBColorSpace, Vector3, WebGLCubeRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, Color, CubeCamera, DirectionalLight, DynamicDrawUsage, HalfFloatType, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeometry, Quaternion, Scene as ThreeScene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLCubeRenderTarget } from 'three'
+
+// Register the objects used by the scene, including the Grid and Lightformer internals.
+extend({
+  DirectionalLight, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments,
+  Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeometry, ShadowMaterial,
+})
 
 const profiles = [
   {name: 'econômica', dpr: 0.85, shadow: 0, texture: 32},
@@ -313,18 +319,75 @@ function initialQuality(): Quality {
   return (device.deviceMemory ?? 8) <= 4 || device.connection?.saveData || device.hardwareConcurrency <= 4 ? 0 : 1
 }
 
+class RenderBoundary extends Component<{children:ReactNode; onFailure:() => void}, {failed:boolean}> {
+  state = {failed:false}
+  static getDerivedStateFromError() { return {failed:true} }
+  componentDidCatch() { this.props.onFailure() }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
+function SceneCanvas({active, maxDpr, shadows, onFailure, children}: {
+  active:boolean; maxDpr:number; shadows:boolean; onFailure:() => void; children:ReactNode
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const root = useRef<ReturnType<typeof createRoot> | null>(null)
+  const [size, setSize] = useState({width:0,height:0})
+
+  useLayoutEffect(() => {
+    const container = canvas.current?.parentElement
+    if (!container) return
+    const measure = () => {
+      const {width,height} = container.getBoundingClientRect()
+      setSize(current => current.width === width && current.height === height ? current : {width,height})
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
+
+  // Keep the renderer across effect replays and dispose it when React removes the canvas.
+  useInsertionEffect(() => () => {
+    root.current?.unmount()
+    root.current = null
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!canvas.current || size.width <= 0 || size.height <= 0) return
+    const renderer = root.current ??= createRoot(canvas.current)
+    let current = true
+    void renderer.configure({
+      size:{top:0,left:0,...size},
+      camera:{position:[8,7,10],fov:44},
+      shadows,
+      dpr:Math.min(window.devicePixelRatio || 1,maxDpr),
+      frameloop:active ? 'demand' : 'never',
+      gl:{alpha:true,antialias:false,failIfMajorPerformanceCaveat:true},
+    }).then(() => {
+      if (current) renderer.render(<RenderBoundary onFailure={onFailure}>{children}</RenderBoundary>)
+    }).catch(() => { if (current) onFailure() })
+    return () => { current = false }
+  }, [active, children, maxDpr, onFailure, shadows, size])
+
+  return <canvas ref={canvas} style={{display:'block',width:'100%',height:'100%'}}/>
+}
+
 export default function Scene({progress, active, stage, annotation, onRendered}: {
   progress: MotionValue<number>; active: boolean; stage: number
   annotation: RefObject<HTMLDivElement|null>; onRendered: (ready: boolean) => void
 }) {
   const [quality, setQuality] = useState(initialQuality)
+  const [failed, setFailed] = useState(false)
+  const onFailure = useCallback(() => {
+    onRendered(false)
+    setFailed(true)
+  }, [onRendered])
   const profile = profiles[quality]
+  if (failed) return null
   return <div className="webgl" aria-hidden="true" data-quality={profile.name}>
-    <Canvas camera={{position:[8,7,10],fov:44}} shadows={quality > 0}
-      dpr={Math.min(window.devicePixelRatio || 1, profile.dpr)}
-      frameloop={active ? 'demand' : 'never'} gl={{alpha:true,antialias:false,failIfMajorPerformanceCaveat:true}}>
+    <SceneCanvas shadows={quality > 0} active={active} maxDpr={profile.dpr} onFailure={onFailure}>
       <Assembly progress={progress} quality={quality} active={active} stage={stage} annotation={annotation}/>
       <RenderStatus active={active} quality={quality} setQuality={setQuality} onRendered={onRendered}/>
-    </Canvas>
+    </SceneCanvas>
   </div>
 }
