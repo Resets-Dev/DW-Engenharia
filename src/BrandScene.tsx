@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import { MathUtils, PCFShadowMap } from 'three'
 import { brandCamera, brandEnvironment, brandLighting, brandPose, createBrand } from './brandModel'
+import { renderDpr } from './renderQuality'
 
 interface SceneProps {
   stage: RefObject<HTMLDivElement | null>
   played: RefObject<boolean>
+  learnedCap: RefObject<number>
   onRendered: (rendered: boolean) => void
   onFailure: () => void
 }
@@ -16,13 +18,14 @@ const ease = (value: number) => {
   return t * t * (3 - 2 * t)
 }
 
-function MetalAssembly({image, animate, stage, onRendered, onFailure}: SceneProps & {
+function MetalAssembly({image, animate, stage, onRendered, reduceResolution}: SceneProps & {
   image: HTMLImageElement
   animate: boolean
+  reduceResolution: () => void
 }) {
   const model = useMemo(() => createBrand(image), [image])
-  const {scene, gl, invalidate, setDpr} = useThree()
-  const pointer = useRef({x: 0, y: 0, scroll: 0})
+  const {scene, gl, invalidate} = useThree()
+  const pointer = useRef({x: 0, y: 0})
   const timing = useRef({start: 0, last: 0, samples: 0, slow: 0, adjusted: false, rendered: false, presented: false})
 
   useEffect(() => {
@@ -55,18 +58,11 @@ function MetalAssembly({image, animate, stage, onRendered, onFailure}: SceneProp
       pointer.current.x = pointer.current.y = 0
       invalidate()
     }
-    const scroll = () => {
-      const {top, height} = element.getBoundingClientRect()
-      pointer.current.scroll = MathUtils.clamp(-top / height, 0, .85)
-      invalidate()
-    }
     element.addEventListener('pointermove', update, {passive: true})
     element.addEventListener('pointerleave', reset)
-    window.addEventListener('scroll', scroll, {passive: true})
     return () => {
       element.removeEventListener('pointermove', update)
       element.removeEventListener('pointerleave', reset)
-      window.removeEventListener('scroll', scroll)
     }
   }, [invalidate, stage])
 
@@ -94,24 +90,18 @@ function MetalAssembly({image, animate, stage, onRendered, onFailure}: SceneProp
     })
     scene.environmentIntensity = .48 + material * .44
     const interaction = ease((elapsed - 1.8) / 1.05)
-    const targetYaw = brandPose.yaw - (1 - material) * .12 + pointer.current.x * .14 * interaction
-    const targetPitch = brandPose.pitch + (1 - material) * .14 + pointer.current.y * .085 * interaction
-    const targetY = pointer.current.scroll * .065
+    const targetYaw = brandPose.yaw - (1 - material) * .12 + pointer.current.x * .045 * interaction
+    const targetPitch = brandPose.pitch + (1 - material) * .14 + pointer.current.y * .025 * interaction
     const rotation = model.assembly.rotation
     rotation.y = MathUtils.lerp(rotation.y, targetYaw, .15)
     rotation.x = MathUtils.lerp(rotation.x, targetPitch, .15)
-    camera.position.y = MathUtils.lerp(camera.position.y, targetY, .12)
-    if (!assembled && interval >= 8 && interval < 160) {
+    if (!assembled && elapsed > .4 && !stats.adjusted && interval >= 4 && interval < 160) {
       stats.samples++
       if (interval > 36) stats.slow++
       if (stats.samples >= 13) {
         if (stats.slow >= 9) {
-          if (stats.adjusted && stats.slow >= 12) {
-            onFailure()
-            return
-          }
           stats.adjusted = true
-          setDpr(.85)
+          reduceResolution()
         }
         stats.samples = stats.slow = 0
       }
@@ -122,18 +112,18 @@ function MetalAssembly({image, animate, stage, onRendered, onFailure}: SceneProp
       stats.rendered = true
       onRendered(true)
     }
-    if (assembled && !stats.presented) {
+    const settled = assembled && Math.abs(rotation.y - targetYaw) + Math.abs(rotation.x - targetPitch) <= .001
+    if (settled && !stats.presented) {
       stats.presented = true
       gl.domElement.dataset.presented = 'true'
     }
-    if (!assembled || Math.abs(rotation.y - targetYaw) + Math.abs(rotation.x - targetPitch)
-      + Math.abs(camera.position.y - targetY) > .001) invalidate()
+    if (!settled) invalidate()
   }, 1)
   return null
 }
 
-export default function BrandScene(props: SceneProps & {context: WebGL2RenderingContext; low: boolean}) {
-  const {stage, played, onFailure, context, low} = props
+export default function BrandScene(props: SceneProps & {context: WebGL2RenderingContext; mobile: boolean; constrained: boolean}) {
+  const {stage, played, learnedCap, onFailure, context, mobile, constrained} = props
   const callbacks = useRef(props)
   useEffect(() => { callbacks.current = props }, [props])
 
@@ -145,7 +135,10 @@ export default function BrandScene(props: SceneProps & {context: WebGL2Rendering
     const image = new Image()
     const root = createRoot(canvas)
     const camera = brandCamera()
-    const dpr = Math.min(devicePixelRatio || 1, low ? 1 : 1.35)
+    const initialCap = constrained ? 1.45 : mobile ? 1.85 : 1.35
+    const pixelBudget = mobile || constrained ? 650_000 : 1_100_000
+    const getDpr = (width: number, cap: number) => renderDpr(width, width, cap, pixelBudget)
+    let cap = Math.min(initialCap, learnedCap.current)
     const initialWidth = element.getBoundingClientRect().width
     const animate = !played.current
     const onLost = () => onFailure()
@@ -157,18 +150,26 @@ export default function BrandScene(props: SceneProps & {context: WebGL2Rendering
       await image.decode()
       if (!live) return
       await root.configure({
-        size: size(initialWidth), camera, dpr, frameloop: 'demand',
-        shadows: !low && {type: PCFShadowMap},
-        gl: {alpha: true, antialias: !low, context},
+        size: size(initialWidth), camera, dpr: getDpr(initialWidth, cap), frameloop: 'demand',
+        shadows: !constrained && !mobile && {type: PCFShadowMap},
+        gl: {alpha: true, context},
       })
       if (!live) return
-      const store = root.render(<MetalAssembly {...callbacks.current} image={image} animate={animate} onRendered={() => {
+      const store = root.render(<MetalAssembly {...callbacks.current} image={image} animate={animate} reduceResolution={() => {
+        const state = store.getState()
+        learnedCap.current = cap = Math.max(1, Math.min(cap, state.viewport.dpr) * .8)
+        state.setDpr(getDpr(state.size.width, cap))
+      }} onRendered={() => {
         played.current = true
         callbacks.current.onRendered(true)
       }}/>)
       observer = new ResizeObserver(([entry]) => {
         const width = entry.contentRect.width
-        if (live && width !== store.getState().size.width) store.getState().setSize(width, width)
+        if (live && width !== store.getState().size.width) {
+          const state = store.getState()
+          state.setSize(width, width)
+          state.setDpr(getDpr(width, cap))
+        }
       })
       observer.observe(element)
     }
@@ -179,7 +180,7 @@ export default function BrandScene(props: SceneProps & {context: WebGL2Rendering
       canvas.removeEventListener('webglcontextlost', onLost)
       root.unmount()
     }
-  }, [context, low, onFailure, played, stage])
+  }, [constrained, context, learnedCap, mobile, onFailure, played, stage])
 
   return null
 }

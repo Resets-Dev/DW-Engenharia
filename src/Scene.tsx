@@ -4,6 +4,7 @@ import { Lightformer } from '@react-three/drei/core/Lightformer.js'
 import { Component, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { MotionValue } from 'motion/react'
+import { renderDevice, renderDpr } from './renderQuality'
 
 import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, Color, CubeCamera, DirectionalLight, DynamicDrawUsage, HalfFloatType, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeometry, Quaternion, Scene as ThreeScene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLCubeRenderTarget } from 'three'
 
@@ -14,9 +15,9 @@ extend({
 })
 
 const profiles = [
-  {name: 'econômica', dpr: 0.85, shadow: 0, texture: 32},
-  {name: 'equilibrada', dpr: 1.15, shadow: 512, texture: 64},
-  {name: 'alta', dpr: 1.5, shadow: 1024, texture: 128},
+  {name: 'econômica', dpr: 1, mobileDpr: 1.25, shadow: 0, texture: 64},
+  {name: 'equilibrada', dpr: 1.15, mobileDpr: 1.55, shadow: 512, texture: 128},
+  {name: 'alta', dpr: 1.5, mobileDpr: 1.8, shadow: 1024, texture: 128},
 ] as const
 type Quality = 0 | 1 | 2
 type P = [number, number, number]
@@ -103,6 +104,7 @@ const edgeEnds = [0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7]
 const annotationPoints:P[] = [[3.65,.02,2.4],[3.65,2.12,2.4],[3.48,2.99,-.63],[.25,3.99,3.16]]
 
 function useStoneTexture(resolution: number) {
+  const gl = useThree(state => state.gl)
   const map = useMemo(() => {
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=resolution
@@ -118,8 +120,9 @@ function useStoneTexture(resolution: number) {
     ctx.putImageData(data,0,0)
     const texture=new CanvasTexture(canvas)
     texture.colorSpace=SRGBColorSpace
+    texture.anisotropy=Math.min(4,gl.capabilities.getMaxAnisotropy())
     return texture
-  },[resolution])
+  },[gl,resolution])
   useEffect(() => () => map.dispose(),[map])
   return map
 }
@@ -256,12 +259,13 @@ function Assembly({progress, quality, active, stage, annotation}: {progress:Moti
   </>
 }
 
-function RenderStatus({active, quality, setQuality, onRendered}: {
-  active: boolean; quality: Quality; setQuality: (quality: Quality) => void; onRendered: (ready: boolean) => void
+function RenderStatus({active, quality, maxQuality, setQuality, onRendered}: {
+  active: boolean; quality: Quality; maxQuality: Quality
+  setQuality: (quality: Quality) => void; onRendered: (ready: boolean) => void
 }) {
   const {gl, invalidate} = useThree()
   const displayed = useRef(false)
-  const ceiling = useRef<Quality>(2)
+  const ceiling = useRef(maxQuality)
   const timing = useRef({last: 0, samples: 0, slow: 0, fast: 0})
   useEffect(() => {
     const canvas = gl.domElement
@@ -314,11 +318,6 @@ function RenderStatus({active, quality, setQuality, onRendered}: {
   return null
 }
 
-function initialQuality(): Quality {
-  const device = navigator as Navigator & {deviceMemory?: number; connection?: {saveData?: boolean}}
-  return (device.deviceMemory ?? 8) <= 4 || device.connection?.saveData || device.hardwareConcurrency <= 4 ? 0 : 1
-}
-
 class RenderBoundary extends Component<{children:ReactNode; onFailure:() => void}, {failed:boolean}> {
   state = {failed:false}
   static getDerivedStateFromError() { return {failed:true} }
@@ -326,8 +325,9 @@ class RenderBoundary extends Component<{children:ReactNode; onFailure:() => void
   render() { return this.state.failed ? null : this.props.children }
 }
 
-function SceneCanvas({active, maxDpr, shadows, onFailure, children}: {
-  active:boolean; maxDpr:number; shadows:boolean; onFailure:() => void; children:ReactNode
+function SceneCanvas({active, maxDpr, pixelBudget, antialias, shadows, onFailure, children}: {
+  active:boolean; maxDpr:number; pixelBudget:number; antialias:boolean
+  shadows:boolean; onFailure:() => void; children:ReactNode
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const root = useRef<ReturnType<typeof createRoot> | null>(null)
@@ -360,14 +360,14 @@ function SceneCanvas({active, maxDpr, shadows, onFailure, children}: {
       size:{top:0,left:0,...size},
       camera:{position:[8,7,10],fov:44},
       shadows,
-      dpr:Math.min(window.devicePixelRatio || 1,maxDpr),
+      dpr:renderDpr(size.width,size.height,maxDpr,pixelBudget),
       frameloop:active ? 'demand' : 'never',
-      gl:{alpha:true,antialias:false,failIfMajorPerformanceCaveat:true},
+      gl:{alpha:true,antialias,failIfMajorPerformanceCaveat:true},
     }).then(() => {
       if (current) renderer.render(<RenderBoundary onFailure={onFailure}>{children}</RenderBoundary>)
     }).catch(() => { if (current) onFailure() })
     return () => { current = false }
-  }, [active, children, maxDpr, onFailure, shadows, size])
+  }, [active, antialias, children, maxDpr, onFailure, pixelBudget, shadows, size])
 
   return <canvas ref={canvas} style={{display:'block',width:'100%',height:'100%'}}/>
 }
@@ -376,7 +376,10 @@ export default function Scene({progress, active, stage, annotation, onRendered}:
   progress: MotionValue<number>; active: boolean; stage: number
   annotation: RefObject<HTMLDivElement|null>; onRendered: (ready: boolean) => void
 }) {
-  const [quality, setQuality] = useState(initialQuality)
+  const [device] = useState(renderDevice)
+  const economical = device.constrained || device.saveData
+  const maxQuality = device.veryLimited || device.saveData ? 0 : economical ? 1 : 2
+  const [quality, setQuality] = useState<Quality>(economical ? 0 : 1)
   const [failed, setFailed] = useState(false)
   const onFailure = useCallback(() => {
     onRendered(false)
@@ -385,9 +388,11 @@ export default function Scene({progress, active, stage, annotation, onRendered}:
   const profile = profiles[quality]
   if (failed) return null
   return <div className="webgl" aria-hidden="true" data-quality={profile.name}>
-    <SceneCanvas shadows={quality > 0} active={active} maxDpr={profile.dpr} onFailure={onFailure}>
+    <SceneCanvas shadows={quality > 0} active={active} maxDpr={device.mobile ? profile.mobileDpr : profile.dpr}
+      pixelBudget={economical ? 420_000 : device.mobile ? 640_000 : 1_100_000}
+      antialias={device.mobile && !economical} onFailure={onFailure}>
       <Assembly progress={progress} quality={quality} active={active} stage={stage} annotation={annotation}/>
-      <RenderStatus active={active} quality={quality} setQuality={setQuality} onRendered={onRendered}/>
+      <RenderStatus active={active} quality={quality} maxQuality={maxQuality} setQuality={setQuality} onRendered={onRendered}/>
     </SceneCanvas>
   </div>
 }

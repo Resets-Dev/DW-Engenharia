@@ -118,7 +118,7 @@ export function brandEnvironment() {
   return texture
 }
 
-export const brandPose = { pitch: .10, yaw: -.22 }
+export const brandPose = { pitch: .025, yaw: -.035 }
 
 export function brandLighting(shadows = false) {
   const rig = new Group()
@@ -134,7 +134,7 @@ export function brandLighting(shadows = false) {
   key.shadow.intensity = .3
   key.shadow.radius = 3
   const rim = new DirectionalLight('#dae6f3', 2.1)
-  rim.position.set(4, 1.4, -1)
+  rim.position.set(4, 1.8, .35)
   const fill = new DirectionalLight('#eadbc2', .72)
   fill.position.set(-2, -1.8, 3)
   rig.add(key, rim, fill, new HemisphereLight('#f4f1ea', '#5a5146', 1.18))
@@ -155,7 +155,7 @@ export function createBrand(image: HTMLImageElement) {
     map: faceMap, color: '#dededb', metalness: .36, roughness: .54, bumpMap: grain, bumpScale: .0011,
   })
   const face = new MeshPhysicalMaterial({
-    map: faceMap, color: '#f2f4f4', metalness: .48, roughness: .36, bumpMap: grain, bumpScale: .0014,
+    map: faceMap, color: '#f2f4f4', metalness: .48, roughness: .39, bumpMap: grain, bumpScale: .0009,
   })
   const side = new MeshPhysicalMaterial({
     color: '#98968e', metalness: .83, roughness: .34, bumpMap: grain, bumpScale: .001,
