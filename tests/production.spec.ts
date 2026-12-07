@@ -1,4 +1,9 @@
 ﻿import { expect, test } from '@playwright/test'
+import { updateNoticeKey } from '../src/updateNoticeConfig'
+
+test.beforeEach(async ({page}) => {
+  await page.addInitScript(key => localStorage.setItem(key, 'seen'), updateNoticeKey)
+})
 
 test('documento estático, metadados e política de segurança', async ({request, browser, baseURL}) => {
   const response = await request.get('/')

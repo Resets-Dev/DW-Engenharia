@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { Building2, ChevronLeft, ChevronRight, HardHat, MapPin, Menu, MessageCircle, Plus, Ruler, X } from 'lucide-react'
 import { company, faqs, nav, photos, services, stages } from './content'
@@ -6,6 +6,8 @@ import BuildStory from './BuildStory'
 import Hero from './Hero'
 import BrandLink from './BrandLink'
 import { legalPaths } from './legalPaths'
+import UpdateNotice from './UpdateNotice'
+import { updateNotice } from './updateNoticeConfig'
 
 const analyticsEnabled = import.meta.env.VITE_ANALYTICS_ENABLED === 'true'
   && /^G-[A-Z0-9]{6,20}$/.test(import.meta.env.VITE_GA_MEASUREMENT_ID ?? '')
@@ -175,10 +177,12 @@ export default function App() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { if (analyticsEnabled) setMounted(true) }, [])
   const [service, setService] = useState('')
+  const [noticePending, setNoticePending] = useState<boolean>(updateNotice.enabled)
+  const releaseNotice = useCallback(() => setNoticePending(false), [])
   return <>
     <a className="skip" href="#main">Pular para o conteúdo</a><Header/>
     <main id="main" tabIndex={-1}>
-      <Hero/>
+      <Hero deferBrand={noticePending}/>
       <BuildStory/>
       <section id="sobre" className="section paper"><div className="shell about">
         <figure className="about-photo"><div className="photo-mask"><img src={photos[4].src} srcSet={photos[4].srcSet} sizes="(max-width: 680px) calc(100vw - 54px), 45vw" width={photos[4].width} height={photos[4].height} alt={photos[4].alt} loading="lazy" decoding="async"/></div><figcaption>Registro de canteiro · DW Engenharia</figcaption></figure>
@@ -197,5 +201,6 @@ export default function App() {
     <nav aria-label="Rodapé">{nav.map(([label,id]) => <a key={id} href={'#'+id}>{label}</a>)}</nav>
     <div>{services.map(s => <a key={s.title} href="#servicos">{s.title}</a>)}</div><div><p>{company.area}</p><a href={company.whatsapp}>{company.phone}</a><nav className="legal-links" aria-label="Informações legais"><a href={legalPaths.privacidade}>Política de Privacidade</a><a href={legalPaths.termos}>Termos de Uso</a></nav>{mounted && Analytics && <Suspense fallback={null}><Analytics/></Suspense>}</div>
     </div></footer>
+    {noticePending && <UpdateNotice onRelease={releaseNotice}/>}
   </>
 }

@@ -4,7 +4,7 @@ import { ArrowDown, MessageCircle } from 'lucide-react'
 import { company } from './content'
 import BrandStage from './BrandStage'
 
-export default function Hero() {
+export default function Hero({ deferBrand }: { deferBrand: boolean }) {
   const section = useRef<HTMLElement>(null)
   const scene = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
@@ -27,11 +27,11 @@ export default function Hero() {
     <div className="shell hero-inner">
       <div className="hero-copy">
         <p className="eyebrow hero-kicker">Engenharia civil em Manaus</p>
-        <h1><span><b>Da fundação ao</b></span>{' '}<span><em>acabamento.</em></span></h1>
+        <h1 tabIndex={-1}><span><b>Da fundação ao</b></span>{' '}<span><em>acabamento.</em></span></h1>
         <p className="hero-desc">{company.description}</p>
         <div className="actions"><a data-commercial className="button primary" href="#obras">Conheça nossas obras</a><a data-commercial className="button outline" href="#contato"><MessageCircle size={17}/> Solicite um orçamento</a></div>
       </div>
-      <BrandStage/>
+      <BrandStage deferred={deferBrand}/>
       <div className="hero-bottom"><a href="#etapas"><ArrowDown size={16}/> Explore as etapas</a><span>Ilustração arquitetônica conceitual</span></div>
     </div>
   </section>

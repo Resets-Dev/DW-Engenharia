@@ -1,4 +1,9 @@
 ﻿import { expect, test } from '@playwright/test'
+import { updateNoticeKey } from '../src/updateNoticeConfig'
+
+test.beforeEach(async ({page}) => {
+  await page.addInitScript(key => localStorage.setItem(key, 'seen'), updateNoticeKey)
+})
 
 for (const [width, height] of [[320,568], [360,640], [375,667], [390,844], [414,896], [430,932], [768,1024], [1024,768], [1280,720], [1440,900], [1920,1080], [844,390]]) {
   test(`layout e navegação em ${width}px`, async ({page}, info) => {
@@ -119,6 +124,7 @@ test('fallback quando o navegador não oferece WebGL', async ({page}) => {
 test('galeria por toque em tela pequena', async ({browser, browserName, baseURL}) => {
   const page = await browser.newPage({viewport:{width:390,height:844}, hasTouch:true, isMobile:browserName !== 'firefox', reducedMotion:'reduce'})
   try {
+    await page.addInitScript(key => localStorage.setItem(key, 'seen'), updateNoticeKey)
     await page.goto(baseURL!)
     const photo = page.getByRole('button', {name:/Ampliar foto/}).first()
     await photo.tap()

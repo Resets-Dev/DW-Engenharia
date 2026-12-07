@@ -39,7 +39,7 @@ function BrandRuntime({stage, played, onRendered, onFailure}: {
   </>
 }
 
-export default function BrandStage() {
+export default function BrandStage({ deferred }: { deferred: boolean }) {
   const stage = useRef<HTMLDivElement>(null)
   const played = useRef(false)
   const [active, setActive] = useState(false)
@@ -52,7 +52,7 @@ export default function BrandStage() {
 
   useEffect(() => {
     const element = stage.current
-    if (!element) return
+    if (!element || deferred) return
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const device = navigator as Navigator & {deviceMemory?: number; connection?: {saveData?: boolean}}
     let inView = false
@@ -90,7 +90,7 @@ export default function BrandStage() {
       window.cancelIdleCallback?.(idle)
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [deferred])
 
   return <div ref={stage} className="brand-stage" data-rendered={rendered}>
     <picture>
